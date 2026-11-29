@@ -2,6 +2,7 @@ import json
 from types import SimpleNamespace
 
 import httpx
+import pytest
 from pydantic import RootModel
 
 from adapters.output.ocr.mcp_ocr_client import MCPOCRClient, _result_data
@@ -41,6 +42,80 @@ async def test_ocr_client_calls_tool(monkeypatch):
     result = await MCPOCRClient("http://ocr/mcp").extract(image_url="https://example.test/image.jpg")
     assert result.startswith("Texte OCR")
     assert captured["name"] == "extract_recipe_text"
+
+
+async def test_ocr_client_replaces_an_oversized_mcp_error_with_a_user_message(monkeypatch):
+    response = httpx.Response(413, request=httpx.Request("POST", "http://ocr/mcp"))
+
+    class _Client:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            pass
+
+        async def call_tool(self, *args, **kwargs):
+            error = httpx.HTTPStatusError(
+                "413 Content Too Large",
+                request=response.request,
+                response=response,
+            )
+            raise ExceptionGroup("MCP request failed", [error])
+
+    monkeypatch.setattr("adapters.output.ocr.mcp_ocr_client.fastmcp.Client", _Client)
+
+    with pytest.raises(ValueError, match="10 Mo maximum"):
+        await MCPOCRClient("http://ocr/mcp").extract(
+            image_base64="YQ==",
+            image_media_type="image/jpeg",
+        )
+
+
+@pytest.mark.parametrize(
+    ("technical_message", "user_message"),
+    [
+        (
+            "Error calling tool 'extract_recipe_text': Unsupported document type; use PDF or JPEG",
+            "Ce format d’image n’est pas pris en charge",
+        ),
+        (
+            "Error calling tool 'extract_recipe_text': Invalid or unsupported image content",
+            "La photo est illisible",
+        ),
+        (
+            "Error calling tool 'extract_recipe_text': Image dimensions are too large",
+            "Les dimensions de la photo sont trop importantes",
+        ),
+    ],
+)
+async def test_ocr_client_replaces_technical_tool_errors_with_user_messages(
+    monkeypatch,
+    technical_message,
+    user_message,
+):
+    class _Client:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            pass
+
+        async def call_tool(self, *args, **kwargs):
+            raise RuntimeError(technical_message)
+
+    monkeypatch.setattr("adapters.output.ocr.mcp_ocr_client.fastmcp.Client", _Client)
+
+    with pytest.raises(ValueError, match=user_message):
+        await MCPOCRClient("http://ocr/mcp").extract(
+            image_base64="YQ==",
+            image_media_type="image/heic",
+        )
 
 
 async def test_recipe_registry_call_and_public_wrappers(monkeypatch):
