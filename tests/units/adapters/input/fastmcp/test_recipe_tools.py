@@ -7,6 +7,7 @@ from fastmcp.exceptions import ToolError
 from adapters.input.fastmcp.recipe_tools import RecipeMCP
 from domain.errors import AIProviderCreditExhaustedError
 from domain.models.recipe import RecipeResult
+from domain.models.recipe_intake import RecipeInputKind
 
 
 def _make_mcp() -> fastmcp.FastMCP:
@@ -17,7 +18,11 @@ async def test_recipe_mcp_registers_tool():
     mcp = _make_mcp()
     RecipeMCP(MagicMock(), MagicMock(), mcp)
     tools = await mcp.list_tools()
-    assert {tool.name for tool in tools} >= {"ai_create_recipe", "ai_enrich_recipe"}
+    assert {tool.name for tool in tools} >= {
+        "ai_create_recipe",
+        "ai_create_recipe_from_url",
+        "ai_enrich_recipe",
+    }
 
 
 async def test_ai_create_recipe_success():
@@ -56,6 +61,68 @@ async def test_ai_create_recipe_accepts_allow_duplicate():
         {"raw_text": "pasta carbonara", "allow_duplicate": True},
     )
     service.ai_create.assert_awaited_once_with("pasta carbonara", allow_duplicate=True)
+
+
+async def test_ai_create_recipe_from_url_uses_the_multisource_resolver():
+    mcp = _make_mcp()
+    service = MagicMock()
+    service.ai_create = AsyncMock(return_value=RecipeResult(
+        recipe_uuid="uuid-url",
+        recipe_name="Tarte tatin",
+        resolved_ingredients={},
+        resolved_ustensils={},
+        formatted_response="ok",
+        image_generated=True,
+    ))
+    RecipeMCP(service, MagicMock(), mcp)
+
+    result = await mcp.call_tool(
+        "ai_create_recipe_from_url",
+        {
+            "source_url": "https://example.test/recettes/tarte-tatin",
+            "generate_image": True,
+        },
+    )
+
+    assert result.structured_content["recipe_uuid"] == "uuid-url"
+    assert result.structured_content["image_generated"] is True
+    intake = service.ai_create.await_args.args[0]
+    assert intake.kind is RecipeInputKind.url
+    assert intake.source_url == "https://example.test/recettes/tarte-tatin"
+    service.ai_create.assert_awaited_once_with(
+        intake,
+        allow_duplicate=False,
+        generate_image=True,
+    )
+
+
+async def test_ai_create_recipe_from_url_forwards_duplicate_and_image_choices():
+    mcp = _make_mcp()
+    service = MagicMock()
+    service.ai_create = AsyncMock(return_value=RecipeResult(
+        recipe_uuid="uuid-url",
+        recipe_name="Tarte tatin",
+        resolved_ingredients={},
+        resolved_ustensils={},
+        formatted_response="ok",
+    ))
+    RecipeMCP(service, MagicMock(), mcp)
+
+    await mcp.call_tool(
+        "ai_create_recipe_from_url",
+        {
+            "source_url": "https://example.test/recettes/tarte-tatin",
+            "allow_duplicate": True,
+            "generate_image": False,
+        },
+    )
+
+    intake = service.ai_create.await_args.args[0]
+    service.ai_create.assert_awaited_once_with(
+        intake,
+        allow_duplicate=True,
+        generate_image=False,
+    )
 
 
 async def test_ai_create_recipe_raises_on_error():
