@@ -19,6 +19,10 @@ api:
 mcp:
   host: 127.0.0.1
   port: 8004
+probe:
+  host: 127.0.0.1
+  port: 9004
+  enabled: true
 soft_delete:
   retention_days: 30
 # ── Agent config ──────────────────────────────────────────────────────────────

@@ -78,11 +78,16 @@ Le serveur MCP HTTP de l'agent écoute sur `http://127.0.0.1:8004/mcp` et expose
 notamment :
 
 - `ai_create_recipe(raw_text, allow_duplicate=false)` pour créer une recette ;
+- `ai_create_recipe_from_url(source_url, allow_duplicate=false,
+  generate_image=true)` pour extraire une page Web avec le résolveur
+  multisource existant, structurer puis enregistrer la recette ;
 - `ai_enrich_recipe(recipe_uuid, generate_image=true)` pour compléter et
   reclasser une fiche existante en place.
 
-Le second tool renvoie l'UUID et le nom de la recette, les indicateurs
+Les tools renvoient l'UUID et le nom de la recette, les indicateurs
 `updated` et `image_generated`, ainsi que les éventuels avertissements.
+Le serveur publie aussi ses probes sur `http://127.0.0.1:9004` afin que la
+gateway unifiée distingue la disponibilité MCP de celle de l'API REST.
 
 Avant toute persistance, l'agent normalise le code pays proposé par l'IA via
 le backend `recipe`. Un code inconnu ou incompatible est écarté, ajouté aux
