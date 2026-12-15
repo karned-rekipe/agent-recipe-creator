@@ -98,7 +98,7 @@ def _extract_headers(ctx: fastmcp.Context) -> dict[str, str]:
 def _local_tenant_identity(
     ctx: fastmcp.Context,
     headers: dict[str, str],
-    request_id: str,
+    request_id: str | None,
 ) -> tuple[TenantContext, dict[str, Any]]:
     request = getattr(ctx.request_context, "request", None)
     if request is None and not _local_stdio_enabled:
@@ -120,7 +120,7 @@ def _local_tenant_identity(
 
 def _authenticated_tenant_identity(
     headers: dict[str, str],
-    request_id: str,
+    request_id: str | None,
 ) -> tuple[TenantContext, dict[str, Any]]:
     token = get_access_token()
     if token is None:
