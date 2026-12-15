@@ -43,7 +43,11 @@ uv run python main_mcp_sse.py
 ### MCP — stdio
 
 ```bash
-uv run python main_mcp_stdio.py
+REKIPE_ENVIRONMENT=local REKIPE_AUTH_DISABLED=true \
+  REKIPE_TENANT_ID=fc880718-cfc4-57e4-b7c5-2ceaad4199af \
+  REKIPE_MEMBERSHIP_ID=736db850-0742-5d6e-b56c-95c955b2cace \
+  REKIPE_TENANT_URI=fc880718-cfc4-57e4-b7c5-2ceaad4199af \
+  uv run python main_mcp_stdio.py
 ```
 
 

@@ -1,9 +1,16 @@
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import UUID
 
 import pytest
+import fastmcp
 
-from adapters.input.fastmcp.dependencies import _agent_storage_context, _pin_session
+from adapters.input.fastmcp.dependencies import (
+    _agent_storage_context,
+    _pin_session,
+    disable_local_stdio_context,
+    enable_local_stdio_context,
+    require_writer_mcp,
+)
 from arclith.domain.models.tenant import (
     AdapterTenantCoords,
     TenantContext as StorageContext,
@@ -59,3 +66,29 @@ def test_agent_storage_uses_its_dedicated_physical_database() -> None:
 
     assert mongodb is not None
     assert mongodb.get("db_name") == "tenant_recipe_agent"
+
+
+async def test_local_stdio_tool_call_builds_explicit_identity_without_http_request() -> (
+    None
+):
+    mcp = fastmcp.FastMCP("stdio-test")
+
+    @mcp.tool
+    async def current_identity(ctx: fastmcp.Context) -> dict:
+        return await require_writer_mcp(ctx)
+
+    environment = {
+        "REKIPE_AUTH_DISABLED": "true",
+        "REKIPE_ENVIRONMENT": "local",
+        "REKIPE_TENANT_ID": str(TENANT_A),
+        "REKIPE_MEMBERSHIP_ID": str(MEMBERSHIP_A),
+    }
+    enable_local_stdio_context()
+    try:
+        with patch.dict("os.environ", environment, clear=False):
+            async with fastmcp.Client(mcp) as client:
+                result = await client.call_tool("current_identity", {})
+    finally:
+        disable_local_stdio_context()
+
+    assert result.data == {"sub": "local-dev", "auth_disabled": True}

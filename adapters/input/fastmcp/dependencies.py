@@ -33,6 +33,19 @@ from infrastructure.vault_token import refresh_vault_token_from_file
 
 _CONFIG_PATH = Path(__file__).parents[3] / "config.yaml"
 _DATABASE_FIELD = "agent_recipe_creator_db_name"
+_local_stdio_enabled = False
+
+
+def enable_local_stdio_context() -> None:
+    """Allow request-less MCP calls for the explicit local stdio entry point."""
+
+    global _local_stdio_enabled
+    _local_stdio_enabled = True
+
+
+def disable_local_stdio_context() -> None:
+    global _local_stdio_enabled
+    _local_stdio_enabled = False
 
 
 @cache
@@ -92,9 +105,10 @@ async def _logical_tenant_context(
     try:
         if auth_bypass_enabled():
             request = getattr(ctx.request_context, "request", None)
-            if request is None:
+            if request is None and not _local_stdio_enabled:
                 raise PermissionError("401: authentication_required")
-            enforce_local_bypass_request(request)
+            if request is not None:
+                enforce_local_bypass_request(request)
             context = build_local_tenant_context(
                 tenant_id=_required_local_value("REKIPE_TENANT_ID"),
                 membership_id=_required_local_value("REKIPE_MEMBERSHIP_ID"),
