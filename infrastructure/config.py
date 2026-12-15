@@ -5,11 +5,11 @@ from typing import Any
 
 from arclith.infrastructure.secret_factory import build_secret_resolver
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, SecretStr
+from pydantic import BaseModel, ConfigDict
 
 
 class LMSettings(BaseModel):
-    model_config = ConfigDict(extra = "ignore")
+    model_config = ConfigDict(extra="ignore")
 
     model_name: str
     provider: str = "openai"  # "openai" | "anthropic"
@@ -18,57 +18,35 @@ class LMSettings(BaseModel):
 
 
 class LMConfig(BaseModel):
-    model_config = ConfigDict(extra = "ignore")
+    model_config = ConfigDict(extra="ignore")
 
     planner: LMSettings
 
 
-class OAuthClientCredentialsSettings(BaseModel):
-    model_config = ConfigDict(extra = "ignore")
-
-    token_url: str
-    client_id: str
-    client_secret: SecretStr
-    scopes: list[str] = Field(default_factory=lambda: [
-        "recipes:read",
-        "recipes:write",
-        "recipes:image:generate",
-    ])
-
-
 class MCPRegistrySettings(BaseModel):
-    model_config = ConfigDict(extra = "ignore")
+    model_config = ConfigDict(extra="ignore")
 
     url: str
-    oauth: OAuthClientCredentialsSettings | None = None
 
 
 class OCRSettings(BaseModel):
-    model_config = ConfigDict(extra = "ignore")
+    model_config = ConfigDict(extra="ignore")
 
     url: str = "http://127.0.0.1:8041/mcp"
     timeout_seconds: float = 120.0
 
 
-class RecipeAPISettings(BaseModel):
-    model_config = ConfigDict(extra = "ignore")
-
-    url: str = "http://127.0.0.1:8301"
-    tenant_uri: str = "foyer-demo"
-
-
 class FuzzySettings(BaseModel):
-    model_config = ConfigDict(extra = "ignore")
+    model_config = ConfigDict(extra="ignore")
 
     threshold: int = 80
 
 
 class AgentConfig(BaseModel):
-    model_config = ConfigDict(extra = "ignore")
+    model_config = ConfigDict(extra="ignore")
 
     mcp_registry: MCPRegistrySettings
     ocr: OCRSettings = OCRSettings()
-    recipe_api: RecipeAPISettings = RecipeAPISettings()
     lm: LMConfig
     fuzzy: FuzzySettings = FuzzySettings()
 
@@ -102,7 +80,9 @@ def _expand_env(value: Any) -> Any:
     return value
 
 
-def _load_secret_resolver_config(config_path: Path, secret_config_path: Path | None = None) -> dict[str, Any]:
+def _load_secret_resolver_config(
+    config_path: Path, secret_config_path: Path | None = None
+) -> dict[str, Any]:
     path = secret_config_path or config_path.parent / "config" / "secrets.yaml"
     data = _load_yaml(path)
     if not data:
@@ -153,7 +133,9 @@ def _is_resolved_secret(value: Any) -> bool:
     if not isinstance(value, str):
         return True
     stripped = value.strip()
-    return bool(stripped) and not stripped.startswith("${") and stripped != "sk-ant-XXXX"
+    return (
+        bool(stripped) and not stripped.startswith("${") and stripped != "sk-ant-XXXX"
+    )
 
 
 def _resolve_config_secrets(data: dict[str, Any]) -> dict[str, Any]:
@@ -214,7 +196,9 @@ def load_agent_config(
     # config/secrets.yaml is retained as a portable default for custom config
     # files that do not declare one (and may chain Vault with a local fallback).
     if "secrets" not in data:
-        data = _deep_merge(data, _load_secret_resolver_config(config_path, secret_config_path))
+        data = _deep_merge(
+            data, _load_secret_resolver_config(config_path, secret_config_path)
+        )
     else:
         data["secrets"] = _normalize_secret_config(data["secrets"], config_path.parent)
     secret_data = _load_yaml(secrets_path or config_path.with_name("secrets.yaml"))

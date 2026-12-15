@@ -7,6 +7,10 @@ RunStatus = Literal["pending", "running", "success", "failed", "cancelled"]
 
 
 class AgentRun(Entity):
+    tenant_id: str | None = None
+    membership_id: str | None = None
+    user_id: str | None = None
+    request_id: str | None = None
     raw_input: str = Field(description = "Texte brut soumis à l'agent")
     status: RunStatus = Field(default = "pending", description = "Statut d'exécution du run")
     recipe_uuid: str | None = Field(default = None, description = "UUID de la recette créée dans le registre distant")

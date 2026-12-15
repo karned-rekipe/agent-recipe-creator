@@ -14,6 +14,16 @@ def _make_mcp() -> fastmcp.FastMCP:
     return fastmcp.FastMCP(name="test")
 
 
+@pytest.fixture(autouse=True)
+def authorize_tool_calls(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        "adapters.input.fastmcp.recipe_tools.require_writer_mcp", AsyncMock()
+    )
+    monkeypatch.setattr(
+        "adapters.input.fastmcp.recipe_tools.inject_tenant_uri", AsyncMock()
+    )
+
+
 async def test_recipe_mcp_registers_tool():
     mcp = _make_mcp()
     RecipeMCP(MagicMock(), MagicMock(), mcp)

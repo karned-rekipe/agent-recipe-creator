@@ -1,5 +1,6 @@
 import time
 
+from application.security.current_tenant import tenant_trace_fields
 from arclith.domain.ports.logger import Logger
 from arclith.domain.ports.repository import Repository
 from domain.errors import AIProviderCreditExhaustedError
@@ -30,6 +31,7 @@ class ProcessRawRecipeUseCase:
             tracking_id: str | None = None,
     ) -> RecipeResult:
         run = await self._run_repository.create(AgentRun(
+            **tenant_trace_fields(),
             raw_input=audit_input or raw_text,
             status="running",
             metadata={

@@ -45,7 +45,9 @@ def _build_graph(planner: _PydanticAIPlanner, registry: _MCPRecipeRegistry, matc
     g.add_edge("plan", "review_plan")
     g.add_edge("review_plan", "normalize_origin_country")
     g.add_edge("normalize_origin_country", "check_recipe")
-    g.add_conditional_edges("check_recipe", _route_check_recipe, {"exists": END, "new": "create_components"})
+    g.add_conditional_edges(
+        "check_recipe", _route_check_recipe, {"exists": END, "new": "create_components"}
+    )
     g.add_edge("create_components", "resolve_ingredients")
     g.add_edge("resolve_ingredients", "resolve_ustensils")
     g.add_edge("resolve_ustensils", "resolve_tags")
@@ -56,7 +58,9 @@ def _build_graph(planner: _PydanticAIPlanner, registry: _MCPRecipeRegistry, matc
     return g.compile()
 
 
-def _build_enrichment_graph(planner: _PydanticAIPlanner, registry: _MCPRecipeRegistry, matcher):
+def _build_enrichment_graph(
+    planner: _PydanticAIPlanner, registry: _MCPRecipeRegistry, matcher
+):
     g = StateGraph(RecipeAgentState)
     g.add_node("plan", make_plan_node(planner, registry))
     g.add_node("review_plan", make_review_plan_node(planner))
@@ -83,33 +87,24 @@ def _build_enrichment_graph(planner: _PydanticAIPlanner, registry: _MCPRecipeReg
 class RecipeAgentAdapter(RecipeAgentPort):
     def __init__(self, config: AgentConfig) -> None:
         planner = _PydanticAIPlanner(config.lm.planner)
-        oauth = config.mcp_registry.oauth
-        registry = _MCPRecipeRegistry(
-            config.mcp_registry.url,
-            config.recipe_api.url,
-            config.recipe_api.tenant_uri,
-            oauth_token_url=oauth.token_url if oauth else None,
-            oauth_client_id=oauth.client_id if oauth else None,
-            oauth_client_secret=oauth.client_secret.get_secret_value() if oauth else None,
-            oauth_scopes=oauth.scopes if oauth else None,
-        )
+        registry = _MCPRecipeRegistry(config.mcp_registry.url)
         matcher = _make_fuzzy_matcher(config.fuzzy.threshold)
         self._graph = _build_graph(planner, registry, matcher)
         self._enrichment_graph = _build_enrichment_graph(planner, registry, matcher)
         self._registry = registry
 
     async def process(
-            self,
-            raw_text: str,
-            run_uuid: str,
-            *,
-            allow_duplicate: bool = False,
-            sources: list[RecipeSource] | None = None,
-            generate_image: bool = True,
-            progress_callback: RecipeProgressCallback | None = None,
+        self,
+        raw_text: str,
+        run_uuid: str,
+        *,
+        allow_duplicate: bool = False,
+        sources: list[RecipeSource] | None = None,
+        generate_image: bool = True,
+        progress_callback: RecipeProgressCallback | None = None,
     ) -> RecipeResult:
         initial_state: RecipeAgentState = {
-            "messages": [HumanMessage(content = raw_text)],
+            "messages": [HumanMessage(content=raw_text)],
             "plan": None,
             "resolved_ingredients": {},
             "resolved_ustensils": {},
@@ -134,17 +129,19 @@ class RecipeAgentAdapter(RecipeAgentPort):
         last_message = result["messages"][-1]
         duplicate_confirmation_required = bool(result["recipe_exists"])
         return RecipeResult(
-            recipe_uuid = result["recipe_uuid"],
-            recipe_name = result["plan"].name,
-            resolved_ingredients = result["resolved_ingredients"],
-            resolved_ustensils = result["resolved_ustensils"],
-            formatted_response = (
-                last_message.content if hasattr(last_message, "content") else str(last_message)
+            recipe_uuid=result["recipe_uuid"],
+            recipe_name=result["plan"].name,
+            resolved_ingredients=result["resolved_ingredients"],
+            resolved_ustensils=result["resolved_ustensils"],
+            formatted_response=(
+                last_message.content
+                if hasattr(last_message, "content")
+                else str(last_message)
             ),
-            created = not duplicate_confirmation_required,
-            duplicate_confirmation_required = duplicate_confirmation_required,
-            existing_recipe_uuid = result["existing_recipe_uuid"],
-            existing_recipe_name = result["existing_recipe_name"],
+            created=not duplicate_confirmation_required,
+            duplicate_confirmation_required=duplicate_confirmation_required,
+            existing_recipe_uuid=result["existing_recipe_uuid"],
+            existing_recipe_name=result["existing_recipe_name"],
             image_generated=result["image_generated"],
             warnings=result["warnings"],
         )
@@ -200,7 +197,9 @@ class RecipeAgentAdapter(RecipeAgentPort):
             recipe_name=result["plan"].name,
             resolved_ingredients=result["resolved_ingredients"],
             resolved_ustensils=result["resolved_ustensils"],
-            formatted_response=last_message.content if hasattr(last_message, "content") else str(last_message),
+            formatted_response=last_message.content
+            if hasattr(last_message, "content")
+            else str(last_message),
             created=False,
             updated=True,
             image_generated=result["image_generated"],
