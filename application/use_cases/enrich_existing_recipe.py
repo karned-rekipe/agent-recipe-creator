@@ -1,5 +1,6 @@
 import time
 
+from application.security.current_tenant import tenant_trace_fields
 from arclith.domain.ports.logger import Logger
 from arclith.domain.ports.repository import Repository
 from domain.errors import AIProviderCreditExhaustedError
@@ -16,6 +17,7 @@ class EnrichExistingRecipeUseCase:
 
     async def execute(self, recipe_uuid: str, *, generate_image: bool = True) -> RecipeResult:
         run = await self._run_repository.create(AgentRun(
+            **tenant_trace_fields(),
             raw_input=f"existing-recipe:{recipe_uuid}",
             status="running",
             metadata={"current_stage": "starting", "stage_history": ["starting"]},

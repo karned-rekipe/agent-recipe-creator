@@ -1,10 +1,24 @@
 adapters:
   logger: console
   repository: mongodb
-  multitenant: false
   mongodb:
     uri: mongodb://localhost:5971
     db_name: agent-recipe-creator
+    multitenant: true
+keycloak:
+  url: http://127.0.0.1:5990
+  realm: rekipe
+  client_id: agent-recipe-creator
+tenant:
+  vault_addr: http://127.0.0.1:5991
+  vault_mount: kv
+  vault_path_prefix: rekipe/tenants
+  tenant_claim: rekipe_tenants
+cache:
+  backend: memory
+  redis_url: redis://127.0.0.1:6379
+  jwks_ttl: 3600
+  tenant_uri_ttl: 300
 secrets:
   resolver: vault
   mappings:
@@ -28,14 +42,9 @@ soft_delete:
 # ── Agent config ──────────────────────────────────────────────────────────────
 mcp_registry:
   url: http://127.0.0.1:8302/mcp  # URL du service Rekipe exposant les tools MCP
-  # En préproduction, le bloc OAuth client credentials est injecté par GitOps.
-  # Le secret reste dans Vault et n'est jamais versionné.
 ocr:
   url: http://127.0.0.1:8041/mcp
   timeout_seconds: 120
-recipe_api:
-  url: http://127.0.0.1:8301
-  tenant_uri: foyer-demo
 lm:
   planner:
     provider: openai

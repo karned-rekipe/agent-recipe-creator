@@ -5,11 +5,28 @@ import httpx
 import pytest
 from pydantic import RootModel
 
-from adapters.output.ocr.mcp_ocr_client import MCPOCRClient, _result_data
-from adapters.output.recipe_agent._mcp_registry import (
-    _ClientCredentialsTokenProvider,
-    _MCPRecipeRegistry,
+from application.security.caller_identity import (
+    CallerIdentity,
+    reset_current_caller_identity,
+    set_current_caller_identity,
 )
+from adapters.output.ocr.mcp_ocr_client import MCPOCRClient, _result_data
+from adapters.output.recipe_agent._mcp_registry import _MCPRecipeRegistry
+
+
+@pytest.fixture(autouse=True)
+def caller_identity():
+    token = set_current_caller_identity(
+        CallerIdentity(
+            authorization="Bearer caller-token",
+            tenant_id="fc880718-cfc4-57e4-b7c5-2ceaad4199af",
+            request_id="request-test",
+        )
+    )
+    try:
+        yield
+    finally:
+        reset_current_caller_identity(token)
 
 
 def test_ocr_result_data_supports_all_fastmcp_shapes():
@@ -119,7 +136,7 @@ async def test_ocr_client_replaces_technical_tool_errors_with_user_messages(
 
 
 async def test_recipe_registry_call_and_public_wrappers(monkeypatch):
-    registry = _MCPRecipeRegistry("http://recipe/mcp", "http://unused", "tenant")
+    registry = _MCPRecipeRegistry("http://recipe/mcp")
     calls = []
 
     async def fake_call(name, args):
@@ -168,104 +185,23 @@ async def test_recipe_registry_mcp_transport_result(monkeypatch):
             return SimpleNamespace(data={"uuid": "recipe-1"}, structured_content=None, content=[])
 
     monkeypatch.setattr("adapters.output.recipe_agent._mcp_registry.fastmcp.Client", _Client)
-    registry = _MCPRecipeRegistry(
-        "http://recipe/mcp",
-        "http://unused",
-        "tenant",
-        oauth_token_url="http://keycloak/token",
-        oauth_client_id="agent",
-        oauth_client_secret="secret",
-        oauth_scopes=["recipes:read"],
+    registry = _MCPRecipeRegistry("http://recipe/mcp")
+    token = set_current_caller_identity(
+        CallerIdentity(
+            authorization="Bearer caller-token",
+            tenant_id="fc880718-cfc4-57e4-b7c5-2ceaad4199af",
+            request_id="request-a",
+        )
     )
-    assert registry._token_provider is not None
-    monkeypatch.setattr(registry._token_provider, "get_token", lambda: _async_value("access-token"))
-    assert await registry.get_recipe("recipe-1") == {"uuid": "recipe-1"}
+    try:
+        assert await registry.get_recipe("recipe-1") == {"uuid": "recipe-1"}
+    finally:
+        reset_current_caller_identity(token)
     assert captured["headers"] == {
-        "X-Tenant-URI": "tenant",
-        "Authorization": "Bearer access-token",
+        "X-Rekipe-Tenant-Id": "fc880718-cfc4-57e4-b7c5-2ceaad4199af",
+        "X-Request-Id": "request-a",
+        "Authorization": "Bearer caller-token",
     }
-
-
-async def _async_value(value):
-    return value
-
-
-async def test_client_credentials_token_provider_fetches_and_caches(monkeypatch):
-    captured = []
-
-    class _Response:
-        status_code = 200
-
-        def raise_for_status(self):
-            return None
-
-        def json(self):
-            return {"access_token": "access-token", "expires_in": 300}
-
-    class _AsyncClient:
-        def __init__(self, *args, **kwargs):
-            captured.append(("client", kwargs))
-
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, *args):
-            return None
-
-        async def post(self, url, *, data):
-            captured.append((url, data))
-            return _Response()
-
-    monkeypatch.setattr("adapters.output.recipe_agent._mcp_registry.httpx.AsyncClient", _AsyncClient)
-    provider = _ClientCredentialsTokenProvider(
-        token_url="http://keycloak/token",
-        client_id="agent",
-        client_secret="secret",
-        scopes=["recipes:read", "recipes:write"],
-    )
-
-    assert await provider.get_token() == "access-token"
-    assert await provider.get_token() == "access-token"
-    assert captured == [
-        ("client", {"timeout": 15.0}),
-        (
-            "http://keycloak/token",
-            {
-                "grant_type": "client_credentials",
-                "client_id": "agent",
-                "client_secret": "secret",
-                "scope": "recipes:read recipes:write",
-            },
-        ),
-    ]
-
-
-async def test_recipe_registry_retries_once_after_unauthorized(monkeypatch):
-    registry = _MCPRecipeRegistry(
-        "http://recipe/mcp",
-        "http://unused",
-        "tenant",
-        oauth_token_url="http://keycloak/token",
-        oauth_client_id="agent",
-        oauth_client_secret="secret",
-    )
-    response = httpx.Response(401, request=httpx.Request("POST", "http://recipe/mcp"))
-    calls = []
-
-    async def fake_call(name, args):
-        calls.append((name, args))
-        if len(calls) == 1:
-            raise httpx.HTTPStatusError("unauthorized", request=response.request, response=response)
-        return {"uuid": "recipe-1"}
-
-    assert registry._token_provider is not None
-    invalidations = []
-    monkeypatch.setattr(registry, "_call_http_once", fake_call)
-    monkeypatch.setattr(registry._token_provider, "invalidate", lambda: invalidations.append(True))
-
-    assert await registry._call_http("get_recipe", {"uuid": "recipe-1"}) == {"uuid": "recipe-1"}
-    assert invalidations == [True]
-    assert len(calls) == 2
 
 
 async def test_recipe_registry_converts_generated_root_models(monkeypatch):
@@ -290,5 +226,5 @@ async def test_recipe_registry_converts_generated_root_models(monkeypatch):
             )
 
     monkeypatch.setattr("adapters.output.recipe_agent._mcp_registry.fastmcp.Client", _Client)
-    registry = _MCPRecipeRegistry("http://recipe/mcp", "http://unused", "tenant")
+    registry = _MCPRecipeRegistry("http://recipe/mcp")
     assert await registry.list_ingredients("oeuf") == [{"uuid": "ingredient-1", "name": "oeuf"}]

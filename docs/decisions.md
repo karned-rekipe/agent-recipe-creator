@@ -23,20 +23,17 @@ branchement conditionnel (`check_recipe` → `exists|new`) et maintient un `stat
 
 **Contexte :** Comment appeler les tools MCP de `recipe/` depuis le graphe LangGraph.
 
-**Décision :** `_MCPRecipeRegistry` reste l'unique façade d'accès à `recipe/`. La configuration MCP est conservée,
-mais les opérations critiques de création/lecture passent par l'API HTTP `recipe_api.url` pour rester alignées avec le
-contrat V2 des recettes complètes et éviter les problèmes de boucle async observés avec le client MCP local.
-
-**Pourquoi pas l'alternative évidente (appel HTTP direct vers l'API REST de `recipe/`) :**
-Le graphe ne doit pas connaître les routes REST. L'appel HTTP est encapsulé dans `_MCPRecipeRegistry`, qui conserve les
-noms d'opérations métier (`list_ingredients`, `create_recipe`, etc.) et isole le couplage technique dans un seul fichier.
+**Décision :** `_MCPRecipeRegistry` reste l'unique façade d'accès à `recipe/`.
+Toutes les opérations de lecture et d'écriture passent par MCP ; le bearer de
+l'appelant, `X-Rekipe-Tenant-Id` et `X-Request-Id` sont propagés sans identité
+machine de substitution.
 
 **Conséquence sur le code :**
 
 - `_MCPRecipeRegistry._call(tool_name, args)` est le seul point d'appel vers `recipe/`.
 - L'URL MCP reste dans `config.yaml` → `mcp_registry.url`.
-- L'URL HTTP est dans `config.yaml` → `recipe_api.url`.
-- Le tenant est transmis via l'en-tête `X-Tenant-URI`.
+- Le tenant actif est transmis via `X-Rekipe-Tenant-Id`, après validation du
+  claim `rekipe_tenants`.
 - Le client est instancié une seule fois dans `RecipeAgentAdapter.__init__`.
 
 ---

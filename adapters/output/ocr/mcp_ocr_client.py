@@ -5,6 +5,7 @@ import fastmcp
 import httpx
 from fastmcp.client.transports import StreamableHttpTransport
 
+from application.security.caller_identity import downstream_headers
 from domain.ports.recipe_ocr import RecipeOCRPort
 
 
@@ -21,8 +22,13 @@ class MCPOCRClient(RecipeOCRPort):
         image_media_type: str | None = None,
     ) -> str:
         try:
-            transport = StreamableHttpTransport(self._url)
-            async with fastmcp.Client(transport, timeout=self._timeout_seconds) as client:
+            transport = StreamableHttpTransport(
+                self._url,
+                headers=downstream_headers(),
+            )
+            async with fastmcp.Client(
+                transport, timeout=self._timeout_seconds
+            ) as client:
                 result = await client.call_tool(
                     "extract_recipe_text",
                     {
@@ -69,7 +75,9 @@ def _contains_http_status(exc: BaseException, status_code: int) -> bool:
     if isinstance(exc, httpx.HTTPStatusError):
         return exc.response.status_code == status_code
     if isinstance(exc, BaseExceptionGroup):
-        return any(_contains_http_status(child, status_code) for child in exc.exceptions)
+        return any(
+            _contains_http_status(child, status_code) for child in exc.exceptions
+        )
     return False
 
 

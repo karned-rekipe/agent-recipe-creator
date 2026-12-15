@@ -1,0 +1,18 @@
+{
+  "default": "deny",
+  "rest": [
+    {"method": "GET", "path": "/health", "access": "anonymous-probe", "roles": []},
+    {"method": "GET", "path": "/ready", "access": "anonymous-probe", "roles": []},
+    {"method": "POST", "path": "/v1/recipes/ai-create", "access": "tenant-write", "roles": ["admin", "member"]},
+    {"method": "POST", "path": "/v1/recipes/{recipe_uuid}/ai-enrich", "access": "tenant-write", "roles": ["admin", "member"]},
+    {"method": "GET", "path": "/v1/agent-runs/", "access": "tenant-read", "roles": ["admin", "member", "child", "guest"]},
+    {"method": "GET", "path": "/v1/agent-runs/recipes/{recipe_uuid}/running", "access": "tenant-read", "roles": ["admin", "member", "child", "guest"]},
+    {"method": "GET", "path": "/v1/agent-runs/creations/{tracking_id}/running", "access": "tenant-read", "roles": ["admin", "member", "child", "guest"]},
+    {"method": "GET", "path": "/v1/agent-runs/{uuid}", "access": "tenant-read", "roles": ["admin", "member", "child", "guest"]}
+  ],
+  "mcp": [
+    {"tool": "ai_create_recipe", "scope": "recipe-agent:invoke", "roles": ["admin", "member"]},
+    {"tool": "ai_create_recipe_from_url", "scope": "recipe-agent:invoke", "roles": ["admin", "member"]},
+    {"tool": "ai_enrich_recipe", "scope": "recipe-agent:invoke", "roles": ["admin", "member"]}
+  ]
+}

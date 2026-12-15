@@ -50,7 +50,7 @@ ou fournir via Vault / variable d'environnement :**
 - `mcp_registry.oauth` — en préproduction/production, URL du token Keycloak,
   identifiant du client confidentiel et scopes MCP minimaux ; le champ
   `client_secret` doit être résolu depuis Vault ou une variable d'environnement
-- `recipe_api.url` — URL HTTP du service `recipe` joignable depuis le conteneur
+- `mcp_registry.url` — URL MCP du service `recipe` joignable depuis le conteneur
 
 Exemple pour un MCP Recipe protégé :
 

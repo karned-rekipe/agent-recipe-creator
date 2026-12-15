@@ -84,7 +84,7 @@ adapters/
     source_loader/web_recipe_source_loader.py # Schema.org + repli texte, anti-SSRF
 
 infrastructure/
-  config.py      # AgentConfig — mcp_registry, recipe_api, lm, fuzzy (Pydantic)
+  config.py      # AgentConfig — mcp_registry, ocr, lm, fuzzy (Pydantic)
   container.py   # build_container() — DI : repo + agent + use case + service
   ingredient_container.py
 ```
@@ -158,10 +158,6 @@ mcp_registry:
 ocr:
   url: http://127.0.0.1:8041/mcp    # URL du serveur MCP ocr/
   timeout_seconds: 120
-
-recipe_api:
-  url: http://127.0.0.1:8301        # URL HTTP du service recipe/
-  tenant_uri: foyer-demo
 
 lm:
   planner:
