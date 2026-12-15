@@ -95,6 +95,49 @@ def _extract_headers(ctx: fastmcp.Context) -> dict[str, str]:
         return {}
 
 
+def _local_tenant_identity(
+    ctx: fastmcp.Context,
+    headers: dict[str, str],
+    request_id: str,
+) -> tuple[TenantContext, dict[str, Any]]:
+    request = getattr(ctx.request_context, "request", None)
+    if request is None and not _local_stdio_enabled:
+        raise PermissionError("401: authentication_required")
+    if request is not None:
+        enforce_local_bypass_request(request)
+    context = build_local_tenant_context(
+        tenant_id=_required_local_value("REKIPE_TENANT_ID"),
+        membership_id=_required_local_value("REKIPE_MEMBERSHIP_ID"),
+        request_id=request_id,
+    )
+    selected = headers.get("x-rekipe-tenant-id")
+    if selected and selected != str(context.tenant_id):
+        raise TenantContextError(
+            "invalid_tenant", "Le tenant actif n'est pas autorisé", 403
+        )
+    return context, {"sub": "local-dev", "auth_disabled": True}
+
+
+def _authenticated_tenant_identity(
+    headers: dict[str, str],
+    request_id: str,
+) -> tuple[TenantContext, dict[str, Any]]:
+    token = get_access_token()
+    if token is None:
+        raise PermissionError("401: authentication_required")
+    if INVOKE_SCOPE not in token.scopes:
+        raise PermissionError("403: insufficient_scope")
+    identity = token.claims
+    return (
+        select_tenant_context(
+            identity,
+            headers.get("x-rekipe-tenant-id"),
+            request_id,
+        ),
+        identity,
+    )
+
+
 async def _logical_tenant_context(
     ctx: fastmcp.Context | None,
 ) -> tuple[TenantContext, dict[str, Any], dict[str, str]]:
@@ -104,34 +147,9 @@ async def _logical_tenant_context(
     request_id = headers.get("x-request-id") or _request_id(ctx)
     try:
         if auth_bypass_enabled():
-            request = getattr(ctx.request_context, "request", None)
-            if request is None and not _local_stdio_enabled:
-                raise PermissionError("401: authentication_required")
-            if request is not None:
-                enforce_local_bypass_request(request)
-            context = build_local_tenant_context(
-                tenant_id=_required_local_value("REKIPE_TENANT_ID"),
-                membership_id=_required_local_value("REKIPE_MEMBERSHIP_ID"),
-                request_id=request_id,
-            )
-            selected = headers.get("x-rekipe-tenant-id")
-            if selected and selected != str(context.tenant_id):
-                raise TenantContextError(
-                    "invalid_tenant", "Le tenant actif n'est pas autorisé", 403
-                )
-            identity: dict[str, Any] = {"sub": "local-dev", "auth_disabled": True}
+            context, identity = _local_tenant_identity(ctx, headers, request_id)
         else:
-            token = get_access_token()
-            if token is None:
-                raise PermissionError("401: authentication_required")
-            if INVOKE_SCOPE not in token.scopes:
-                raise PermissionError("403: insufficient_scope")
-            identity = token.claims
-            context = select_tenant_context(
-                identity,
-                headers.get("x-rekipe-tenant-id"),
-                request_id,
-            )
+            context, identity = _authenticated_tenant_identity(headers, request_id)
     except TenantContextError as exc:
         raise PermissionError(f"{exc.status_code}: {exc.code}") from exc
 
